@@ -4,8 +4,22 @@ import type {
   BigramSignalType,
   DrillMode,
   FingerId,
+  HintMode,
   KeyHeatmapTier,
 } from '../types/typing';
+
+export const HINT_MODE_LABELS: Record<AppLanguage, Record<HintMode, string>> = {
+  en: {
+    full: 'Full',
+    compact: 'Compact',
+    off: 'Off',
+  },
+  pl: {
+    full: 'Pełne',
+    compact: 'Tylko palce',
+    off: 'Wyłączone',
+  },
+};
 
 export const FINGER_LABELS: Record<AppLanguage, Record<FingerId, string>> = {
   en: {
@@ -297,6 +311,10 @@ export const UI_TEXT = {
     strictOff: 'Off',
     hideGuide: 'Hide Guide',
     showGuide: 'Show Guide',
+    hintsGroupAria: 'Hint display mode',
+    hintsPrefix: 'Hints',
+    inlineHudAria: 'Inline finger guide',
+    thumbSpaceLabel: 'Thumbs (Space)',
     polishDiacriticsLabel: 'Polskie znaki (ą, ć, ł...)',
     accuracy: 'Accuracy',
     median: 'Median',
@@ -381,7 +399,8 @@ export const UI_TEXT = {
       `Day ${day}/14 · Up Next (Step ${next}/${total})`,
     nextBlockHeading: (label: string, dur: string) => `Next: ${label} (${dur})`,
     strictLockedTag: 'Strict Mode: Locked ON',
-    keyboardHintsTag: (on: boolean) => `Keyboard Hints: ${on ? 'ON' : 'OFF (toggleable)'}`,
+    keyboardHintsTag: (mode: HintMode) =>
+      `Hints: ${mode === 'full' ? 'Full' : mode === 'compact' ? 'Compact' : 'Off (toggleable)'}`,
     timerFirstKeyTag: 'Timer starts on first keypress',
     startNextBlock: 'Start Next Block (Enter / Space)',
     exitSession: 'Exit Session',
@@ -493,6 +512,10 @@ export const UI_TEXT = {
     strictOff: 'Wył.',
     hideGuide: 'Ukryj przewodnik',
     showGuide: 'Pokaż przewodnik',
+    hintsGroupAria: 'Tryb podpowiedzi',
+    hintsPrefix: 'Podpowiedzi',
+    inlineHudAria: 'Podręczny przewodnik palców',
+    thumbSpaceLabel: 'Kciuki (Spacja)',
     polishDiacriticsLabel: 'Polskie znaki (ą, ć, ł...)',
     accuracy: 'Dokładność',
     median: 'Mediana',
@@ -579,8 +602,8 @@ export const UI_TEXT = {
       `Dzień ${day}/14 · Następny (Blok ${next}/${total})`,
     nextBlockHeading: (label: string, dur: string) => `Następny: ${label} (${dur})`,
     strictLockedTag: 'Tryb ścisły: Zablokowany WŁ.',
-    keyboardHintsTag: (on: boolean) =>
-      `Podpowiedzi klawiatury: ${on ? 'WŁ.' : 'WYŁ. (można włączyć)'}`,
+    keyboardHintsTag: (mode: HintMode) =>
+      `Podpowiedzi: ${mode === 'full' ? 'Pełne' : mode === 'compact' ? 'Tylko palce' : 'Wyłączone (można włączyć)'}`,
     timerFirstKeyTag: 'Zegar startuje przy pierwszym naciśnięciu klawisza',
     startNextBlock: 'Rozpocznij następny blok (Enter / Spacja)',
     exitSession: 'Zakończ sesję',

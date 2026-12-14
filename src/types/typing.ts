@@ -152,11 +152,13 @@ export interface PersistentStats {
   history: RoundSummary[];
 }
 
+export type HintMode = 'full' | 'compact' | 'off';
+
 export interface UserSettings {
   mode: DrillMode;
   wordCount: 15 | 25 | 40;
   strictMode: boolean;
-  showKeyboard: boolean;
+  hintMode: HintMode;
   language: AppLanguage;
   polishDiacritics: boolean;
 }

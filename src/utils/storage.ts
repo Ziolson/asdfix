@@ -30,10 +30,23 @@ export const DEFAULT_SETTINGS: UserSettings = {
   mode: 'left-reanchor',
   wordCount: 25,
   strictMode: true,
-  showKeyboard: true,
+  hintMode: 'full',
   language: 'en',
   polishDiacritics: false,
 };
+
+export function parseStoredHintMode(
+  rawHintMode: unknown,
+  legacyShowKeyboard: unknown
+): UserSettings['hintMode'] {
+  if (rawHintMode === 'full' || rawHintMode === 'compact' || rawHintMode === 'off') {
+    return rawHintMode;
+  }
+  if (typeof legacyShowKeyboard === 'boolean') {
+    return legacyShowKeyboard ? 'full' : 'off';
+  }
+  return DEFAULT_SETTINGS.hintMode;
+}
 
 export function loadPersistentStats(): PersistentStats {
   try {
@@ -121,7 +134,7 @@ export function loadUserSettings(): UserSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<UserSettings>;
+    const parsed = JSON.parse(raw) as Partial<UserSettings> & { showKeyboard?: boolean };
     const validModes = [
       'left-reanchor',
       'right-anti-index',
@@ -142,10 +155,7 @@ export function loadUserSettings(): UserSettings {
         typeof parsed.strictMode === 'boolean'
           ? parsed.strictMode
           : DEFAULT_SETTINGS.strictMode,
-      showKeyboard:
-        typeof parsed.showKeyboard === 'boolean'
-          ? parsed.showKeyboard
-          : DEFAULT_SETTINGS.showKeyboard,
+      hintMode: parseStoredHintMode(parsed.hintMode, parsed.showKeyboard),
       language:
         parsed.language === 'pl' || parsed.language === 'en'
           ? parsed.language

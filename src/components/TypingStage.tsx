@@ -9,11 +9,13 @@ import {
 import { computeAccuracy, computeMedian, computeWpm, isCleanLatencyRecord } from '../engine/metricsEngine';
 import type { TypingSessionState } from '../engine/typingSession';
 import { UI_TEXT, getFingerLabel, getRightThumbLabel } from '../i18n/translations';
-import type { AppLanguage } from '../types/typing';
+import type { AppLanguage, HintMode } from '../types/typing';
+import { InlineFingerHud } from './InlineFingerHud';
 
 interface TypingStageProps {
   session: TypingSessionState;
   strictMode: boolean;
+  hintMode: HintMode;
   language: AppLanguage;
   onRestart: () => void;
 }
@@ -23,7 +25,13 @@ interface WordChunk {
   chars: { char: string; index: number }[];
 }
 
-export function TypingStage({ session, strictMode, language, onRestart }: TypingStageProps) {
+export function TypingStage({
+  session,
+  strictMode,
+  hintMode,
+  language,
+  onRestart,
+}: TypingStageProps) {
   const t = UI_TEXT[language];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [caretPos, setCaretPos] = useState<{ x: number; y: number; h: number }>({
@@ -113,8 +121,15 @@ export function TypingStage({ session, strictMode, language, onRestart }: Typing
   const expectedFinger = expectedFingerId ? FINGER_META[expectedFingerId] : null;
   const expectedDiacritic = expectedChar ? getPolishDiacriticInfo(expectedChar) : null;
 
+  const hintsEnabled = hintMode !== 'off';
+  const activeCaretColor = session.blockedWrongKey
+    ? '#F87171'
+    : hintsEnabled && expectedFinger
+    ? expectedFinger.accentHex
+    : '#E2B714';
+
   return (
-    <section aria-label="Typing drill stage" className="w-full space-y-4">
+    <section aria-label="Typing drill stage" className="w-full space-y-3">
       {/* Live accuracy-first metrics strip (clean unboxed tabular numerals) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div
@@ -172,72 +187,97 @@ export function TypingStage({ session, strictMode, language, onRestart }: Typing
         </button>
       </div>
 
-      {/* Main distraction-free prompt viewport (exact 3-line inner clip = 144px) */}
-      <div
-        data-testid="typing-prompt"
-        data-status={session.status}
-        data-cursor={session.cursor}
-        className="rounded-xl border border-[#222731] bg-[#15181F] px-5 py-5 sm:px-7 sm:py-6"
-      >
-        <div className="relative h-[144px] overflow-hidden">
-          <div
-            ref={containerRef}
-            className="relative select-none font-mono text-[21px] leading-[48px] tracking-[0.015em] transition-transform duration-150 ease-out sm:text-[26px]"
-            style={{
-              transform: `translate3d(0, -${scrollOffsetY}px, 0)`,
-            }}
-          >
-            {/* Smooth sliding caret */}
-            <span
-              aria-hidden="true"
-              data-testid="typing-caret"
-              className={`caret-smooth pointer-events-none absolute top-0 left-0 w-[2.5px] rounded-full ${
-                session.blockedWrongKey
-                  ? 'bg-[#F87171]'
-                  : 'bg-[#E2B714]'
-              } ${session.status === 'idle' ? 'caret-idle' : ''}`}
+      {/* Tightly grouped Inline Finger HUD + Typing Prompt */}
+      <div className="space-y-2">
+        {hintsEnabled && (
+          <InlineFingerHud
+            nextKey={session.status !== 'finished' ? expectedChar || null : null}
+            language={language}
+          />
+        )}
+
+        {/* Main distraction-free prompt viewport (exact 3-line inner clip = 144px) */}
+        <div
+          data-testid="typing-prompt"
+          data-status={session.status}
+          data-cursor={session.cursor}
+          className="rounded-xl border border-[#222731] bg-[#15181F] px-5 py-5 sm:px-7 sm:py-6"
+        >
+          <div className="relative h-[144px] overflow-hidden">
+            <div
+              ref={containerRef}
+              className="relative select-none font-mono text-[21px] leading-[48px] tracking-[0.015em] transition-transform duration-150 ease-out sm:text-[26px]"
               style={{
-                height: `${Math.max(26, caretPos.h - 14)}px`,
-                transform: `translate3d(${caretPos.x - 1}px, ${caretPos.y + 7}px, 0)`,
-                transition: 'transform 85ms cubic-bezier(0.16, 1, 0.3, 1)',
+                transform: `translate3d(0, -${scrollOffsetY}px, 0)`,
               }}
-            />
+            >
+              {/* Smooth sliding caret tinted by active finger when hints are enabled */}
+              <span
+                aria-hidden="true"
+                data-testid="typing-caret"
+                data-caret-color={activeCaretColor}
+                className={`caret-smooth pointer-events-none absolute top-0 left-0 w-[2.5px] rounded-full ${
+                  session.status === 'idle' ? 'caret-idle' : ''
+                }`}
+                style={{
+                  backgroundColor: activeCaretColor,
+                  height: `${Math.max(26, caretPos.h - 14)}px`,
+                  transform: `translate3d(${caretPos.x - 1}px, ${caretPos.y + 7}px, 0)`,
+                  transition:
+                    'transform 85ms cubic-bezier(0.16, 1, 0.3, 1), background-color 100ms ease-out',
+                }}
+              />
 
-            {/* Characters grouped by word */}
-            <div className="flex flex-wrap">
-              {wordChunks.map((chunk) => (
-                <span key={chunk.startIndex} className="inline-flex">
-                  {chunk.chars.map(({ char, index }) => {
-                    const isCurrent = index === session.cursor;
-                    const isTyped = index < session.cursor;
-                    const typedChar = session.typedChars[index];
-                    const isPastError = isTyped && typedChar !== undefined && typedChar !== char;
-                    const isStrictBlocked = isCurrent && strictMode && session.blockedWrongKey !== null;
+              {/* Characters grouped by word */}
+              <div className="flex flex-wrap">
+                {wordChunks.map((chunk) => (
+                  <span key={chunk.startIndex} className="inline-flex">
+                    {chunk.chars.map(({ char, index }) => {
+                      const isCurrent = index === session.cursor;
+                      const isTyped = index < session.cursor;
+                      const typedChar = session.typedChars[index];
+                      const isPastError = isTyped && typedChar !== undefined && typedChar !== char;
+                      const isStrictBlocked = isCurrent && strictMode && session.blockedWrongKey !== null;
 
-                    let colorClass = 'text-[#5A6374]';
-                    if (isTyped) {
-                      colorClass = isPastError
-                        ? 'text-[#F87171] underline decoration-[#F87171]/80 decoration-2 underline-offset-4'
-                        : 'text-[#E6EAF2]';
-                    } else if (isStrictBlocked) {
-                      colorClass =
-                        'rounded bg-[#F87171]/20 text-[#FCA5A5] underline decoration-[#F87171] decoration-2 underline-offset-4';
-                    } else if (isCurrent) {
-                      colorClass = 'text-[#CBD3E1]';
-                    }
+                      let colorClass = 'text-[#5A6374]';
+                      if (isTyped) {
+                        colorClass = isPastError
+                          ? 'text-[#F87171] underline decoration-[#F87171]/80 decoration-2 underline-offset-4'
+                          : 'text-[#E6EAF2]';
+                      } else if (isStrictBlocked) {
+                        colorClass =
+                          'rounded bg-[#F87171]/20 text-[#FCA5A5] underline decoration-[#F87171] decoration-2 underline-offset-4';
+                      } else if (isCurrent) {
+                        colorClass = 'text-[#E6EAF2]';
+                      }
 
-                    return (
-                      <span
-                        key={index}
-                        data-char-index={index}
-                        className={`inline-block whitespace-pre ${colorClass}`}
-                      >
-                        {char === ' ' && isStrictBlocked ? '␣' : char}
-                      </span>
-                    );
-                  })}
-                </span>
-              ))}
+                      const activeUnderlineColor =
+                        isCurrent && !isStrictBlocked && hintsEnabled && expectedFinger
+                          ? expectedFinger.accentHex
+                          : undefined;
+
+                      return (
+                        <span
+                          key={index}
+                          data-char-index={index}
+                          data-active-char={isCurrent ? 'true' : undefined}
+                          data-finger-color={activeUnderlineColor}
+                          className={`inline-block whitespace-pre ${colorClass}`}
+                          style={
+                            activeUnderlineColor
+                              ? {
+                                  boxShadow: `inset 0 -2.5px 0 ${activeUnderlineColor}`,
+                                }
+                              : undefined
+                          }
+                        >
+                          {char === ' ' && isStrictBlocked ? '␣' : char}
+                        </span>
+                      );
+                    })}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         </div>

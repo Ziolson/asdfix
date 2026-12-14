@@ -13,6 +13,7 @@ import type {
   AggregateKeyStat,
   DailySessionSummary,
   DayBaselineSnapshot,
+  HintMode,
   KeystrokeRecord,
   RehabBlockDef,
   RehabDayPlan,
@@ -39,12 +40,28 @@ export interface DailySessionState {
   timerStatus: DailyTimerStatus;
   lastKeypressWallAt: number | null;
   activeTypingMs: number;
-  hintsVisible: boolean;
+  hintMode: HintMode;
   sessionRecords: KeystrokeRecord[];
   completedBlocks: number;
 }
 
-export function createDailySession(day: number): DailySessionState {
+/**
+ * Resolves the initial 3-state HintMode when starting a Daily Rehab day:
+ * - Days 1–7 (hintsDefaultOn = true): respects user's preferred non-Off mode ('full' or 'compact'), defaulting to 'full'.
+ * - Days 8–14 (hintsDefaultOn = false): always starts in 'off' (blind muscle memory phase), toggleable if stuck.
+ */
+export function resolveDailyInitialHintMode(
+  hintsDefaultOn: boolean,
+  userPreferredHintMode: HintMode = 'full'
+): HintMode {
+  if (!hintsDefaultOn) return 'off';
+  return userPreferredHintMode === 'compact' ? 'compact' : 'full';
+}
+
+export function createDailySession(
+  day: number,
+  userPreferredHintMode: HintMode = 'full'
+): DailySessionState {
   const plan = getDayPlan(day);
   const firstBlock = plan.blocks[0];
   return {
@@ -56,7 +73,7 @@ export function createDailySession(day: number): DailySessionState {
     timerStatus: 'waiting-first-key',
     lastKeypressWallAt: null,
     activeTypingMs: 0,
-    hintsVisible: plan.hintsDefaultOn,
+    hintMode: resolveDailyInitialHintMode(plan.hintsDefaultOn, userPreferredHintMode),
     sessionRecords: [],
     completedBlocks: 0,
   };

@@ -1,7 +1,7 @@
-import { Eye, EyeOff, Lock, Unlock } from 'lucide-react';
+import { Lock, Unlock } from 'lucide-react';
 import { DRILL_MODES } from '../engine/drillGenerator';
-import { MODE_COPY, UI_TEXT } from '../i18n/translations';
-import type { DrillMode, UserSettings } from '../types/typing';
+import { HINT_MODE_LABELS, MODE_COPY, UI_TEXT } from '../i18n/translations';
+import type { DrillMode, HintMode, UserSettings } from '../types/typing';
 
 interface ModeToolbarProps {
   settings: UserSettings;
@@ -9,11 +9,12 @@ interface ModeToolbarProps {
   onChangeMode: (mode: DrillMode) => void;
   onChangeWordCount: (count: 15 | 25 | 40) => void;
   onToggleStrictMode: () => void;
-  onToggleShowKeyboard: () => void;
+  onChangeHintMode: (mode: HintMode) => void;
   onTogglePolishDiacritics: () => void;
 }
 
 const WORD_COUNTS: (15 | 25 | 40)[] = [15, 25, 40];
+const HINT_MODES: HintMode[] = ['full', 'compact', 'off'];
 
 export function ModeToolbar({
   settings,
@@ -21,7 +22,7 @@ export function ModeToolbar({
   onChangeMode,
   onChangeWordCount,
   onToggleStrictMode,
-  onToggleShowKeyboard,
+  onChangeHintMode,
   onTogglePolishDiacritics,
 }: ModeToolbarProps) {
   const lang = settings.language;
@@ -58,7 +59,7 @@ export function ModeToolbar({
           })}
         </div>
 
-        {/* Length, Diacritics (PL only), & Discipline Toggles */}
+        {/* Length, Diacritics (PL only), Strict Mode, & 3-State Hint Mode Selector */}
         <div className="flex flex-wrap items-center gap-2">
           {lang === 'pl' && (
             <button
@@ -126,23 +127,35 @@ export function ModeToolbar({
             </span>
           </button>
 
-          <button
-            type="button"
-            aria-pressed={settings.showKeyboard}
-            onClick={onToggleShowKeyboard}
-            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E2B714] ${
-              settings.showKeyboard
-                ? 'border-[#2E3442] bg-[#1D212B] text-[#E6EAF2]'
-                : 'border-[#272C37] bg-[#171A21] text-[#8D96A8] hover:text-[#CBD3E1]'
-            }`}
+          {/* 3-State Hint Mode Selector: Full / Compact / Off */}
+          <div
+            role="group"
+            aria-label={t.hintsGroupAria}
+            data-testid="hint-mode-selector"
+            className="flex items-center gap-0.5 rounded-lg border border-[#272C37] bg-[#171A21] p-0.5"
           >
-            {settings.showKeyboard ? (
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{settings.showKeyboard ? t.hideGuide : t.showGuide}</span>
-          </button>
+            {HINT_MODES.map((mode) => {
+              const active = settings.hintMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  data-hint-option={mode}
+                  aria-pressed={active}
+                  onClick={() => onChangeHintMode(mode)}
+                  className={`cursor-pointer whitespace-nowrap shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E2B714] ${
+                    active
+                      ? mode === 'off'
+                        ? 'bg-[#252A36] text-[#CBD3E1]'
+                        : 'bg-[#252A36] text-[#E2B714]'
+                      : 'text-[#8D96A8] hover:text-[#CBD3E1]'
+                  }`}
+                >
+                  {HINT_MODE_LABELS[lang][mode]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

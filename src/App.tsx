@@ -39,6 +39,7 @@ import type {
   DailySessionSummary,
   DrillMode,
   DrillPackResult,
+  HintMode,
   PersistentStats,
   RoundSummary,
   UserSettings,
@@ -205,7 +206,7 @@ export default function App() {
   const startDailyRehab = useCallback((dayOverride?: number) => {
     const curSettings = stateRef.current.settings;
     const targetDay = dayOverride ?? stateRef.current.dailyProgress.selectedDay;
-    const nextDaily = createDailySession(targetDay);
+    const nextDaily = createDailySession(targetDay, curSettings.hintMode);
     const firstBlock = getCurrentBlock(nextDaily);
     const generated = generateDrill(
       firstBlock.mode,
@@ -297,10 +298,8 @@ export default function App() {
     setDailySession((prev) => (prev ? toggleDailyPause(prev, Date.now()) : null));
   }, []);
 
-  const handleToggleDailyHints = useCallback(() => {
-    setDailySession((prev) =>
-      prev ? { ...prev, hintsVisible: !prev.hintsVisible } : null
-    );
+  const handleChangeDailyHintMode = useCallback((hintMode: HintMode) => {
+    setDailySession((prev) => (prev ? { ...prev, hintMode } : null));
   }, []);
 
   const handleSelectDay = useCallback((day: number) => {
@@ -381,8 +380,8 @@ export default function App() {
     setSettings((prev) => ({ ...prev, strictMode: !prev.strictMode }));
   }, []);
 
-  const handleToggleShowKeyboard = useCallback(() => {
-    setSettings((prev) => ({ ...prev, showKeyboard: !prev.showKeyboard }));
+  const handleChangeHintMode = useCallback((hintMode: HintMode) => {
+    setSettings((prev) => ({ ...prev, hintMode }));
   }, []);
 
   const handleResetStats = useCallback(() => {
@@ -667,9 +666,9 @@ export default function App() {
 
   const isDailyActive = dailySession !== null;
   const effectiveStrictMode = isDailyActive ? true : settings.strictMode;
-  const effectiveShowKeyboard = isDailyActive
-    ? dailySession.hintsVisible
-    : settings.showKeyboard;
+  const effectiveHintMode: HintMode = isDailyActive
+    ? dailySession.hintMode
+    : settings.hintMode;
 
   const currentDailyBlock = dailySession ? getCurrentBlock(dailySession) : null;
   const upcomingDailyBlock = dailySession ? getNextBlock(dailySession) : null;
@@ -709,7 +708,7 @@ export default function App() {
                     language={lang}
                     polishDiacritics={settings.polishDiacritics}
                     onTogglePause={handleToggleDailyPause}
-                    onToggleHints={handleToggleDailyHints}
+                    onChangeHintMode={handleChangeDailyHintMode}
                     onTogglePolishDiacritics={handleTogglePolishDiacritics}
                     onSkipBlock={handleSkipDailyBlock}
                     onExitSession={exitDailySession}
@@ -725,7 +724,7 @@ export default function App() {
                       totalSteps={dailySession.plan.blocks.length}
                       completedBlock={currentDailyBlock}
                       nextBlock={upcomingDailyBlock}
-                      hintsVisible={dailySession.hintsVisible}
+                      hintMode={dailySession.hintMode}
                       onStartNextBlock={handleAdvanceFromTransition}
                       onExitSession={exitDailySession}
                     />
@@ -734,6 +733,7 @@ export default function App() {
                       <TypingStage
                         session={session}
                         strictMode={effectiveStrictMode}
+                        hintMode={effectiveHintMode}
                         language={lang}
                         onRestart={() => {
                           if (!currentDailyBlock) return;
@@ -752,14 +752,14 @@ export default function App() {
                         }}
                       />
 
-                      {effectiveShowKeyboard ? (
+                      {effectiveHintMode === 'full' ? (
                         <VirtualKeyboard
                           mode="guide"
                           language={lang}
                           nextKey={nextExpectedChar}
                           wrongKey={session.blockedWrongKey}
                         />
-                      ) : (
+                      ) : effectiveHintMode === 'off' ? (
                         <div
                           data-testid="keyboard-hidden-notice"
                           className="mx-auto flex w-full max-w-[780px] items-center justify-between gap-4 rounded-xl border border-[#222731] bg-[#14171D] px-5 py-4 text-xs text-[#8D96A8]"
@@ -767,13 +767,13 @@ export default function App() {
                           <span>{t.blindPhaseNotice(dailySession.day)}</span>
                           <button
                             type="button"
-                            onClick={handleToggleDailyHints}
+                            onClick={() => handleChangeDailyHintMode('compact')}
                             className="cursor-pointer whitespace-nowrap shrink-0 font-medium text-[#E2B714] hover:underline"
                           >
                             {t.peekHints}
                           </button>
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   )}
                 </>
@@ -786,7 +786,7 @@ export default function App() {
                   onChangeMode={handleChangeMode}
                   onChangeWordCount={handleChangeWordCount}
                   onToggleStrictMode={handleToggleStrictMode}
-                  onToggleShowKeyboard={handleToggleShowKeyboard}
+                  onChangeHintMode={handleChangeHintMode}
                   onTogglePolishDiacritics={handleTogglePolishDiacritics}
                 />
 
@@ -804,18 +804,19 @@ export default function App() {
                     <TypingStage
                       session={session}
                       strictMode={effectiveStrictMode}
+                      hintMode={effectiveHintMode}
                       language={lang}
                       onRestart={repeatCurrentDrill}
                     />
 
-                    {effectiveShowKeyboard ? (
+                    {effectiveHintMode === 'full' ? (
                       <VirtualKeyboard
                         mode="guide"
                         language={lang}
                         nextKey={nextExpectedChar}
                         wrongKey={session.blockedWrongKey}
                       />
-                    ) : (
+                    ) : effectiveHintMode === 'off' ? (
                       <div
                         data-testid="keyboard-hidden-notice"
                         className="mx-auto flex w-full max-w-[780px] items-center justify-between gap-4 rounded-xl border border-[#222731] bg-[#14171D] px-5 py-4 text-xs text-[#8D96A8]"
@@ -823,13 +824,13 @@ export default function App() {
                         <span>{t.muscleMemoryNotice}</span>
                         <button
                           type="button"
-                          onClick={handleToggleShowKeyboard}
+                          onClick={() => handleChangeHintMode('full')}
                           className="cursor-pointer whitespace-nowrap shrink-0 font-medium text-[#E2B714] hover:underline"
                         >
                           {t.restoreGuide}
                         </button>
                       </div>
-                    )}
+                    ) : null}
                   </div>
                 )}
               </>

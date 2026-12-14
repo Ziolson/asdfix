@@ -1,7 +1,7 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { formatMinutesLabel } from '../data/rehabSchedule';
 import { MODE_COPY, UI_TEXT } from '../i18n/translations';
-import type { AppLanguage, RehabBlockDef } from '../types/typing';
+import type { AppLanguage, HintMode, RehabBlockDef } from '../types/typing';
 
 interface BlockTransitionOverlayProps {
   day: number;
@@ -10,7 +10,7 @@ interface BlockTransitionOverlayProps {
   totalSteps: number;
   completedBlock: RehabBlockDef;
   nextBlock: RehabBlockDef;
-  hintsVisible: boolean;
+  hintMode: HintMode;
   onStartNextBlock: () => void;
   onExitSession: () => void;
 }
@@ -30,7 +30,7 @@ export function BlockTransitionOverlay({
   totalSteps,
   completedBlock,
   nextBlock,
-  hintsVisible,
+  hintMode,
   onStartNextBlock,
   onExitSession,
 }: BlockTransitionOverlayProps) {
@@ -63,7 +63,7 @@ export function BlockTransitionOverlay({
       <div className="flex flex-wrap items-center gap-3 text-xs text-[#7D8699]">
         <span>{t.strictLockedTag}</span>
         <span aria-hidden="true">·</span>
-        <span>{t.keyboardHintsTag(hintsVisible)}</span>
+        <span>{t.keyboardHintsTag(hintMode)}</span>
         <span aria-hidden="true">·</span>
         <span>{t.timerFirstKeyTag}</span>
       </div>

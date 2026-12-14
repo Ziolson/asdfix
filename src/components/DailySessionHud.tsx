@@ -1,19 +1,21 @@
-import { Eye, EyeOff, Lock, Pause, Play, SkipForward, X } from 'lucide-react';
+import { Lock, Pause, Play, SkipForward, X } from 'lucide-react';
 import { formatCountdown } from '../data/rehabSchedule';
 import {
   getCurrentBlock,
   getOverallSessionProgress,
   type DailySessionState,
 } from '../engine/dailySession';
-import { MODE_COPY, UI_TEXT } from '../i18n/translations';
-import type { AppLanguage, RehabBlockDef } from '../types/typing';
+import { HINT_MODE_LABELS, MODE_COPY, UI_TEXT } from '../i18n/translations';
+import type { AppLanguage, HintMode, RehabBlockDef } from '../types/typing';
+
+const HINT_MODES: HintMode[] = ['full', 'compact', 'off'];
 
 interface DailySessionHudProps {
   dailySession: DailySessionState;
   language: AppLanguage;
   polishDiacritics: boolean;
   onTogglePause: () => void;
-  onToggleHints: () => void;
+  onChangeHintMode: (mode: HintMode) => void;
   onTogglePolishDiacritics: () => void;
   onSkipBlock: () => void;
   onExitSession: () => void;
@@ -32,7 +34,7 @@ export function DailySessionHud({
   language,
   polishDiacritics,
   onTogglePause,
-  onToggleHints,
+  onChangeHintMode,
   onTogglePolishDiacritics,
   onSkipBlock,
   onExitSession,
@@ -170,20 +172,34 @@ export function DailySessionHud({
                 </button>
               )}
 
-            <button
-              type="button"
-              aria-pressed={dailySession.hintsVisible}
-              onClick={onToggleHints}
-              aria-label={dailySession.hintsVisible ? t.hintsOn : t.hintsOff}
-              className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap shrink-0 rounded-md border border-[#272C37] bg-[#1A1E26] px-2.5 py-1.5 text-xs font-medium text-[#CBD3E1] transition-colors hover:border-[#3A4252] hover:text-[#E6EAF2] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E2B714]"
+            <div
+              role="group"
+              aria-label={t.hintsGroupAria}
+              data-testid="hint-mode-selector"
+              className="flex items-center gap-0.5 rounded-md border border-[#272C37] bg-[#1A1E26] p-0.5"
             >
-              {dailySession.hintsVisible ? (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{dailySession.hintsVisible ? t.hintsOn : t.hintsOff}</span>
-            </button>
+              {HINT_MODES.map((mode) => {
+                const active = dailySession.hintMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    data-hint-option={mode}
+                    aria-pressed={active}
+                    onClick={() => onChangeHintMode(mode)}
+                    className={`cursor-pointer whitespace-nowrap shrink-0 rounded px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E2B714] ${
+                      active
+                        ? mode === 'off'
+                          ? 'bg-[#252A36] text-[#CBD3E1]'
+                          : 'bg-[#252A36] text-[#E2B714]'
+                        : 'text-[#8D96A8] hover:text-[#CBD3E1]'
+                    }`}
+                  >
+                    {HINT_MODE_LABELS[language][mode]}
+                  </button>
+                );
+              })}
+            </div>
 
             {!isTransition && (
               <button

@@ -11,9 +11,12 @@ import {
   finishCurrentBlock,
   isAtGracefulWordBoundary,
   recordDailyKeypress,
+  resolveDailyInitialHintMode,
   tickDailySession,
   toggleDailyPause,
 } from './dailySession';
+import { parseStoredHintMode } from '../utils/storage';
+import { resolveInlineHudState } from '../components/InlineFingerHud';
 import type { KeystrokeRecord } from '../types/typing';
 
 test('14-day schedule matches exact modes, durations, and hint defaults', () => {
@@ -209,3 +212,66 @@ test('Day 1 baseline snapshot and Day 7 side-by-side comparison compute exact la
   assert.ok(jlRow);
   assert.equal(jlRow.deltaMs, -110);
 });
+
+test('3-state HintMode storage migration and Daily Rehab Days 1-7 vs Days 8-14 defaults', () => {
+  // Storage parsing + legacy migration
+  assert.equal(parseStoredHintMode('compact', undefined), 'compact');
+  assert.equal(parseStoredHintMode('off', true), 'off');
+  assert.equal(parseStoredHintMode(undefined, true), 'full');
+  assert.equal(parseStoredHintMode(undefined, false), 'off');
+  assert.equal(parseStoredHintMode('invalid', undefined), 'full');
+
+  // Days 1-7: Full by default, or user preferred non-Off mode (Compact)
+  assert.equal(resolveDailyInitialHintMode(true, 'full'), 'full');
+  assert.equal(resolveDailyInitialHintMode(true, 'compact'), 'compact');
+  assert.equal(resolveDailyInitialHintMode(true, 'off'), 'full');
+  assert.equal(createDailySession(1, 'compact').hintMode, 'compact');
+  assert.equal(createDailySession(3, 'off').hintMode, 'full');
+
+  // Days 8-14: Always Off by default regardless of user preference
+  assert.equal(resolveDailyInitialHintMode(false, 'full'), 'off');
+  assert.equal(resolveDailyInitialHintMode(false, 'compact'), 'off');
+  assert.equal(createDailySession(8, 'full').hintMode, 'off');
+  assert.equal(createDailySession(14, 'compact').hintMode, 'off');
+});
+
+test('InlineFingerHud resolves exact finger and thumb highlights including Polish AltGr chords', () => {
+  // Normal left-pinky key
+  assert.deepEqual(resolveInlineHudState('a'), {
+    activeFinger: 'left-pinky',
+    highlightLeftThumb: false,
+    highlightRightThumb: false,
+    isPolishDiacriticChord: false,
+  });
+
+  // Spacebar highlights thumbs
+  assert.deepEqual(resolveInlineHudState(' '), {
+    activeFinger: 'thumb',
+    highlightLeftThumb: true,
+    highlightRightThumb: true,
+    isPolishDiacriticChord: false,
+  });
+
+  // Polish diacritic highlights BOTH target finger AND right thumb
+  assert.deepEqual(resolveInlineHudState('ł'), {
+    activeFinger: 'right-ring',
+    highlightLeftThumb: false,
+    highlightRightThumb: true,
+    isPolishDiacriticChord: true,
+  });
+
+  assert.deepEqual(resolveInlineHudState('ą'), {
+    activeFinger: 'left-pinky',
+    highlightLeftThumb: false,
+    highlightRightThumb: true,
+    isPolishDiacriticChord: true,
+  });
+
+  assert.deepEqual(resolveInlineHudState('ź'), {
+    activeFinger: 'left-ring',
+    highlightLeftThumb: false,
+    highlightRightThumb: true,
+    isPolishDiacriticChord: true,
+  });
+});
+
